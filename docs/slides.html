@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>EXPO Навигатор — презентация</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root { --paper: #f3f1ec; --card: #fbfaf7; --ink: #1c1d1a; --muted: #5d5e57; --line: #d6d2c8; --accent: #0c6a5b; --soft: #dcebe6; --stop: #a8392a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); font: 24px/1.35 "Segoe UI", system-ui, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1280px; height: 720px; padding: 56px 64px 52px; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; }
+  .slide:last-child { page-break-after: auto; }
+  .kicker { font-size: 17px; color: var(--muted); margin-bottom: 8px; }
+  h1 { font-size: 68px; line-height: 1.05; margin: 0 0 20px; font-weight: 650; }
+  h2 { font-size: 44px; line-height: 1.12; margin: 0 0 30px; font-weight: 650; max-width: 22em; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .num { position: absolute; right: 64px; bottom: 28px; font-size: 16px; color: var(--muted); }
+  .cols { display: grid; gap: 40px; flex: 1; min-height: 0; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c-side { grid-template-columns: 330px 1fr; }
+  .shot { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); height: 100%; }
+  .shot img { width: 100%; height: 100%; object-fit: cover; object-position: left top; display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 26px 28px; }
+  .big { font-size: 104px; font-weight: 700; line-height: 1; color: var(--accent); }
+  .big small { font-size: 40px; font-weight: 600; }
+  .cap { font-size: 28px; font-weight: 600; margin-top: 12px; }
+  .sub { color: var(--muted); margin-top: 4px; }
+  .tags { display: flex; flex-direction: column; gap: 12px; }
+  .tag { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; font-weight: 600; }
+  .tag.on { border-color: var(--accent); background: var(--soft); }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; flex: 1; min-height: 0; }
+  .flow .card { padding: 28px 26px 32px; display: flex; flex-direction: column; justify-content: space-between; }
+  .flow .n { font-size: 120px; line-height: 1; font-weight: 700; color: var(--accent); }
+  .flow b { display: block; font-size: 32px; line-height: 1.2; }
+  .tall .card { display: flex; flex-direction: column; justify-content: center; padding: 36px 44px; }
+  .tall .big { font-size: 170px; }
+  .tall .big small { font-size: 56px; }
+  .tall .cap { font-size: 36px; }
+  .tall .sub { font-size: 26px; }
+  .foot { margin-top: auto; padding-top: 24px; font-size: 26px; }
+  table { width: 100%; border-collapse: collapse; font-size: 20px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 0 12px 8px 0; }
+  td { padding: 8px 12px 8px 0; border-top: 1px solid var(--line); }
+  .ok { color: var(--accent); font-weight: 600; }
+  .no { color: var(--stop); font-weight: 600; }
+  .link { font-size: 34px; font-weight: 650; color: var(--accent); }
+  .row { padding: 22px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; padding-top: 0; }
+  .row .k { font-size: 18px; color: var(--muted); margin-bottom: 4px; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide">
+  <div class="cols" style="grid-template-columns: 440px 1fr; align-items: center;">
+    <div>
+      <div class="kicker">IT FEST 2026 · Co-pilot · Smart City</div>
+      <h1>EXPO Навигатор</h1>
+      <p style="font-size: 30px;">Путь к сцене для каждого посетителя.</p>
+      <p class="muted" style="margin-top: 40px; font-size: 20px;">Команда: SmartFlow<br>Автор: s3lfcoded</p>
+    </div>
+    <div class="shot" style="height: 580px;"><img src="img/lift3d.png" alt="" style="object-position: 4% 62%; width: 150%; height: auto;"></div>
+  </div>
+  <div class="num">1</div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">Задача</div>
+  <h2>Одним удобна лестница. Другим нужен путь без ступеней.</h2>
+  <div class="cols c2 tall">
+    <div class="card">
+      <div class="big">4 <small>мин</small></div>
+      <div class="cap">Через лестницу</div>
+      <div class="sub">есть ступени</div>
+    </div>
+    <div class="card">
+      <div class="big">6 <small>мин</small></div>
+      <div class="cap">Через лифт</div>
+      <div class="sub">без ступеней, но лифт должен работать</div>
+    </div>
+  </div>
+  <p class="foot">Лифт может сломаться, лестницу могут закрыть. Навигатор должен это учесть.</p>
+  <div class="num">2</div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">Решение</div>
+  <h2>Три переключателя — и путь сразу на схеме</h2>
+  <div class="cols c-side">
+    <div class="tags">
+      <div class="tag">Нужен путь без ступеней</div>
+      <div class="tag on">Лифт работает</div>
+      <div class="tag">Лестница закрыта</div>
+      <p class="muted" style="margin-top: 14px;">Пути нет? Навигатор объясняет почему.</p>
+    </div>
+    <div class="shot"><img src="img/main.png" alt=""></div>
+  </div>
+  <div class="num">3</div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">Как это работает</div>
+  <h2>Здание — граф. Путь ищет алгоритм Дейкстры.</h2>
+  <div class="flow">
+    <div class="card"><div class="n">1</div><b>Граф здания</b></div>
+    <div class="card"><div class="n">2</div><b>Два пути: по лестнице и на лифте</b></div>
+    <div class="card"><div class="n">3</div><b>Условия убирают лишний</b></div>
+    <div class="card"><div class="n">4</div><b>Самый быстрый и причина отказа</b></div>
+  </div>
+  <p class="foot">Один файл. Без сервера и без интернета.</p>
+  <div class="num">4</div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">Сверх условия</div>
+  <h2>Понятно и без мелкой схемы</h2>
+  <div class="cols c-side">
+    <div class="tags">
+      <div class="tag on">Голос и шаги</div>
+      <div class="tag">Крупный шрифт и контраст</div>
+      <div class="tag">Схема 2D и 3D</div>
+      <div class="tag">12 помещений на выбор</div>
+    </div>
+    <div class="shot"><img src="img/steps.png" alt=""></div>
+  </div>
+  <div class="num">5</div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">Проверка и работа с ИИ</div>
+  <h2>ИИ не верим на слово</h2>
+  <div class="cols c2">
+    <div>
+      <div class="big">8 из 8</div>
+      <div class="cap">сочетаний переключателей совпали с условием</div>
+      <p class="muted" style="margin-top: 34px;">ИИ писал код.<br>Команда решала, что делать.<br>Ответы для проверки записаны отдельно от кода.</p>
+    </div>
+    <table>
+      <thead><tr><th>Без ступеней</th><th>Лифт</th><th>Лестница</th><th>Ответ</th></tr></thead>
+      <tbody>
+        <tr><td>нет</td><td>да</td><td>открыта</td><td class="ok">лестница, 4 мин</td></tr>
+        <tr><td>да</td><td>да</td><td>открыта</td><td class="ok">лифт, 6 мин</td></tr>
+        <tr><td>да</td><td>нет</td><td>открыта</td><td class="no">пути нет</td></tr>
+        <tr><td>нет</td><td>нет</td><td>открыта</td><td class="ok">лестница, 4 мин</td></tr>
+        <tr><td>нет</td><td>да</td><td>закрыта</td><td class="ok">лифт, 6 мин</td></tr>
+        <tr><td>нет</td><td>нет</td><td>закрыта</td><td class="no">пути нет</td></tr>
+        <tr><td>да</td><td>да</td><td>закрыта</td><td class="ok">лифт, 6 мин</td></tr>
+        <tr><td>да</td><td>нет</td><td>закрыта</td><td class="no">пути нет</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="num">6</div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="kicker">Попробуйте сами</div>
+  <h2>Откройте на телефоне</h2>
+  <div class="cols c2">
+    <div>
+      <div class="row"><div class="k">Демо</div><div class="link">s3lfcoded.github.io/expo-navigator</div></div>
+      <div class="row"><div class="k">Репозиторий</div><div>github.com/s3lfcoded/expo-navigator</div></div>
+      <div class="row"><div class="k">Версия для проверки</div><div>тег v1.0</div></div>
+    </div>
+    <div class="shot"><img src="img/none.png" alt=""></div>
+  </div>
+  <div class="num">7</div>
+</section>
+
+</body>
+</html>

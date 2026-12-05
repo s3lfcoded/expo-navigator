@@ -1,0 +1,5 @@
+# окружение и модель для синтеза речи: скачиваются заново, см. README
+tts/venv/
+tts/v4_ru.pt
+voice-samples/
+docs/build/

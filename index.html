@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartFlow · EXPO Навигатор: доступный путь к сцене</title>
+<style>
+  :root {
+    --paper: #f3f1ec;
+    --card: #fbfaf7;
+    --ink: #1c1d1a;
+    --muted: #6a6b64;
+    --line: #d6d2c8;
+    --room: #ece8df;
+    --accent: #0c6a5b;
+    --accent-soft: #dcebe6;
+    --stop: #a8392a;
+    --stop-soft: #f3dfda;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  .page {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 24px 20px 40px;
+  }
+  header { margin-bottom: 20px; }
+  .kicker { color: var(--muted); font-size: 14px; }
+  h1 { margin: 2px 0 6px; font-size: 28px; line-height: 1.2; font-weight: 650; }
+  header p { margin: 0; color: var(--muted); max-width: 62ch; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 20px;
+    align-items: start;
+  }
+  .map-card, .panel section, .tests {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .map-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .map-head .title { font-weight: 600; }
+  .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 7px; overflow: hidden; }
+  .seg button {
+    font: inherit; font-size: 14px; font-weight: 600;
+    padding: 6px 16px; border: 0; background: transparent; color: var(--ink); cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+  button:focus-visible, select:focus-visible, .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .map-wrap { aspect-ratio: 16 / 10; width: 100%; }
+  #map { display: block; width: 100%; height: 100%; touch-action: pan-y; user-select: none; }
+  #map * { pointer-events: none; }
+  #map .room { pointer-events: auto; cursor: pointer; }
+  #map.is3d { cursor: grab; }
+  #map.is3d.drag { cursor: grabbing; }
+  .map-foot {
+    display: flex; flex-wrap: wrap; gap: 6px 18px;
+    padding: 10px 14px; border-top: 1px solid var(--line);
+    font-size: 13px; color: var(--muted);
+  }
+  .key { display: inline-flex; align-items: center; gap: 7px; }
+  .key i { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--accent); }
+  .key i.alt { border-top: 2px solid #9b9b93; }
+  .key i.jump { border-top: 2px dashed var(--accent); }
+  .key i.stop { border-top: 3px solid var(--stop); }
+  .key i.you { width: 10px; height: 10px; border: 2px solid #fff; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+
+  .panel { display: grid; gap: 14px; }
+  .panel section { padding: 16px; }
+  h2 { margin: 0 0 12px; font-size: 16px; font-weight: 650; }
+
+  .field { display: block; margin-bottom: 8px; }
+  .field span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+  select {
+    width: 100%; font: inherit; color: var(--ink);
+    padding: 8px 10px; border: 1px solid var(--ink); border-radius: 7px; background: var(--card);
+  }
+  .hintline { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+
+  .switch {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 10px 0; cursor: pointer; border-top: 1px solid var(--line);
+  }
+  .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .track {
+    flex: none; width: 44px; height: 26px; border-radius: 13px;
+    background: #c9c5ba; position: relative; transition: background .15s;
+  }
+  .track::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+    border-radius: 50%; background: #fff; transition: transform .15s;
+  }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(18px); }
+  .switch.warn input:checked + .track { background: var(--stop); }
+
+  .result.ok { border-color: var(--accent); }
+  .result.none { border-color: var(--stop); }
+  .result .path { font-size: 19px; font-weight: 650; line-height: 1.3; }
+  .result .total { margin: 4px 0 12px; font-size: 15px; }
+  .result.ok .total b { color: var(--accent); }
+  .result.none .path { color: var(--stop); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps li {
+    counter-increment: s;
+    display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: baseline;
+    padding: 8px 6px; border-top: 1px solid var(--line);
+  }
+  .steps li::before { content: counter(s); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .steps li.cur { background: var(--accent-soft); border-radius: 6px; border-top-color: transparent; }
+  .steps li.cur + li { border-top-color: transparent; }
+  .steps .min { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .steps small { display: block; color: var(--muted); font-size: 13px; }
+  .steps li.cur small { color: var(--ink); }
+  .why { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+  .reasons { margin: 10px 0 0; padding: 0; list-style: none; }
+  .reasons li { padding: 8px 0; border-top: 1px solid var(--line); }
+
+  .btn {
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    padding: 8px 14px; border: 1px solid var(--ink); border-radius: 7px;
+    background: transparent; color: var(--ink);
+  }
+  .btn.primary { background: var(--ink); color: var(--card); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .stepbar { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .stepbar .count { flex: 1; text-align: center; font-size: 14px; color: var(--muted); }
+  .stepbar .wide { flex: 1; }
+  .voice { margin-top: 12px; padding-bottom: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); padding: 0 10px 6px 0; }
+  td { padding: 8px 10px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  td.t { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 5px; font-size: 13px; }
+  .tag.pick { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tag.off { background: var(--stop-soft); color: var(--stop); }
+  .tag.slow { background: var(--room); color: var(--muted); }
+
+  .tests { margin-top: 20px; padding: 16px; }
+  .tests-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+  .tests-head p { margin: 0; color: var(--muted); font-size: 14px; max-width: 70ch; }
+  .tests h2 { margin-bottom: 4px; }
+  #testOut { margin-top: 14px; overflow-x: auto; }
+  #testOut table { min-width: 640px; }
+  .sum { margin: 0 0 10px; font-weight: 600; }
+  .sum.good { color: var(--accent); }
+  .sum.bad { color: var(--stop); }
+  .link { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+
+  .note { margin: 14px 2px 0; font-size: 13px; color: var(--muted); }
+
+  .head-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 24px; }
+  .head-row .switch { border: 0; padding: 0; }
+  .map-tools {
+    display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
+    padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .tool { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+  .tool[hidden] { display: none; }
+  .tool .seg button { padding: 5px 12px; min-width: 38px; }
+  .tool .seg button:disabled { opacity: .3; cursor: default; }
+  .tool .seg button + button { border-left: 1px solid var(--ink); }
+
+  /* крупный шрифт и высокий контраст */
+  body.big {
+    --paper: #fff; --card: #fff; --muted: #33342f; --line: #77786f;
+    --accent: #06493f; --accent-soft: #cfe6df; --stop: #8a1f12; font-size: 19px;
+  }
+  body.big h1 { font-size: 32px; }
+  body.big h2, body.big .result .total { font-size: 20px; }
+  body.big .result .path { font-size: 23px; }
+  body.big .kicker, body.big .seg button, body.big .map-foot, body.big .field span, body.big .hintline,
+  body.big .steps small, body.big .why, body.big .btn, body.big .stepbar .count, body.big table,
+  body.big .tag, body.big .tests-head p, body.big .link, body.big .note, body.big .map-tools { font-size: 17px; }
+  @media (min-width: 921px) { body.big .layout { grid-template-columns: minmax(0, 1fr) 420px; } }
+
+  @media (max-width: 920px) {
+    .layout { grid-template-columns: 1fr; }
+    .map-wrap { aspect-ratio: 5 / 6; }
+    h1 { font-size: 23px; }
+    .page { padding: 16px 12px 32px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="kicker">SmartFlow · Павильон EXPO · IT FEST 2026</div>
+    <h1>Доступный путь к сцене</h1>
+    <div class="head-row">
+      <p>Вы у входа на первом этаже. Выберите, куда идти, и отметьте, что важно для вас и что сейчас работает: навигатор найдёт самый быстрый подходящий путь.</p>
+      <label class="switch">
+        <span>Крупный шрифт и контраст</span>
+        <input type="checkbox" role="switch" id="big"><span class="track"></span>
+      </label>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="map-card">
+      <div class="map-head">
+        <span class="title">Схема павильона</span>
+        <span class="seg" role="group" aria-label="Вид схемы">
+          <button type="button" id="btn2d" aria-pressed="true">2D</button>
+          <button type="button" id="btn3d" aria-pressed="false">3D</button>
+        </span>
+      </div>
+      <div class="map-tools">
+        <span class="tool">Этажи
+          <span class="seg" role="group" aria-label="Какие этажи показать" id="floorSeg">
+            <button type="button" data-floors="both" aria-pressed="true">Оба</button>
+            <button type="button" data-floors="0" aria-pressed="false">1</button>
+            <button type="button" data-floors="1" aria-pressed="false">2</button>
+          </span>
+        </span>
+        <span class="tool">Масштаб
+          <span class="seg" role="group" aria-label="Масштаб схемы">
+            <button type="button" id="zoomOut" aria-label="Уменьшить">−</button>
+            <button type="button" id="zoomIn" aria-label="Увеличить">+</button>
+          </span>
+        </span>
+        <span class="tool" id="tiltTool" hidden>Наклон
+          <span class="seg" role="group" aria-label="Наклон схемы">
+            <button type="button" id="tiltDown" aria-label="Смотреть более сбоку">−</button>
+            <button type="button" id="tiltUp" aria-label="Смотреть более сверху">+</button>
+          </span>
+        </span>
+      </div>
+      <div class="map-wrap">
+        <svg id="map" role="img" aria-label="Схема двух этажей павильона с маршрутом от входа"></svg>
+      </div>
+      <div class="map-foot">
+        <span class="key"><i></i>выбранный путь</span>
+        <span class="key"><i class="jump"></i>переход на 2 этаж</span>
+        <span class="key"><i class="alt"></i>запасной путь</span>
+        <span class="key"><i class="stop"></i>закрыто</span>
+        <span class="key"><i class="you"></i>посетитель</span>
+        <span id="hint"></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <section>
+        <h2>Условия</h2>
+        <label class="field">
+          <span>Куда идём</span>
+          <select id="dest"></select>
+        </label>
+        <p class="hintline">Можно нажать на помещение прямо на схеме. Старт всегда у входа.</p>
+        <label class="switch">
+          <span>Нужен путь без ступеней</span>
+          <input type="checkbox" role="switch" id="stepFree"><span class="track"></span>
+        </label>
+        <label class="switch">
+          <span>Лифт работает</span>
+          <input type="checkbox" role="switch" id="liftWorks" checked><span class="track"></span>
+        </label>
+        <label class="switch warn">
+          <span>Проход по лестнице закрыт</span>
+          <input type="checkbox" role="switch" id="stairsClosed"><span class="track"></span>
+        </label>
+      </section>
+
+      <section class="result" id="result" aria-live="polite"></section>
+
+      <section>
+        <h2>Варианты пути</h2>
+        <table>
+          <thead><tr><th>Маршрут</th><th>Время</th><th>Статус</th></tr></thead>
+          <tbody id="compare"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <section class="tests">
+    <div class="tests-head">
+      <div>
+        <h2>Самопроверка</h2>
+        <p>Навигатор перебирает все 8 сочетаний трёх переключателей для пути к сцене и сверяет ответ с ожидаемым из условия задачи.</p>
+      </div>
+      <button type="button" class="btn primary" id="runTests">Проверить все сочетания</button>
+    </div>
+    <div id="testOut"></div>
+  </section>
+
+  <p class="note">Схема условная: планировка павильона упрощена для учебной задачи. Время пути к сцене взято из условия, до остальных помещений оно примерное.</p>
+</div>
+
+<script>
+// ---------- Граф здания ----------
+// Точка: [x, y, высота в этажах (0..1), этаж для раскладки 2D]
+const on = f => list => list.map(([x, y]) => [x, y, f, f]);
+const f1 = on(0), f2 = on(1);
+
+const DESTS = [
+  { id: 'stage',    name: 'Сцена',                 short: 'сцена',         pin: 'Сцена',       f: 1, p: [50,13] },
+  { id: 'workshop', name: 'Мастерская',            short: 'мастерская',    pin: 'Мастерская',  f: 1, p: [13,19] },
+  { id: 'media',    name: 'Медиацентр',            short: 'медиацентр',    pin: 'Медиацентр',  f: 1, p: [87,19] },
+  { id: 'cafe',     name: 'Кафе',                  short: 'кафе',          pin: 'Кафе',        f: 1, p: [17,47.5] },
+  { id: 'rest',     name: 'Зона отдыха',           short: 'зона отдыха',   pin: 'Отдых',       f: 1, p: [83,48] },
+  { id: 'wc2',      name: 'Туалет',                short: 'туалет',        pin: 'WC',          f: 1, p: [96,27] },
+  { id: 'smart',    name: 'Экспозиция «Умный город»', short: '«Умный город»', pin: 'Умный город', f: 0, p: [17,19] },
+  { id: 'expo',     name: 'Главная экспозиция',    short: 'экспозиция',    pin: 'Экспозиция',  f: 0, p: [50,19] },
+  { id: 'energy',   name: 'Экспозиция «Энергия»',  short: '«Энергия»',     pin: 'Энергия',     f: 0, p: [83,19] },
+  { id: 'cloak',    name: 'Гардероб',              short: 'гардероб',      pin: 'Гардероб',    f: 0, p: [18,44] },
+  { id: 'info',     name: 'Инфоцентр',             short: 'инфоцентр',     pin: 'Инфоцентр',   f: 0, p: [67,53] },
+  { id: 'wc1',      name: 'Туалет',                short: 'туалет',        pin: 'WC',          f: 0, p: [96,27] }
+];
+const DEST = Object.fromEntries(DESTS.map(d => [d.id, d]));
+
+// Остановки, которые называются в подсказке. Верх лестницы (T) и выход из лифта (L2) — проходные точки.
+const STOPS = { entrance: 'вход', hall: 'холл', lift1: 'лифт' };
+DESTS.forEach(d => { STOPS[d.id] = d.short; });
+
+// Рёбра: откуда, куда, минуты, вид (walk | stairs | lift), подсказка, линия на схеме
+const EDGES = [];
+const E = (a, b, min, kind, note, pts) => EDGES.push({ a, b, min, kind, note, pts });
+E('entrance', 'hall', 2, 'walk', 'прямо от дверей, через турникеты', f1([[50,58],[50,44]]));
+E('hall', 'T', 1, 'stairs', 'налево к лестнице и вверх на 2 этаж',
+  [[50,44,0,0],[50,38,0,0],[30,38,0,0],[12,38,1,0],[12,38,1,1],[6,38,1,1]]);
+E('hall', 'lift1', 1, 'walk', 'направо к лифту, мимо инфоцентра', f1([[50,44],[50,38],[85,38]]));
+E('lift1', 'L2', 2, 'lift', 'на лифте на 2 этаж, без ступеней', [[85,38,0,0],[85,38,1,1]]);
+// первый этаж
+E('hall', 'expo',   1,  'walk', 'прямо через холл',                      f1([[50,44],[50,19]]));
+E('hall', 'smart',  1,  'walk', 'прямо и налево по коридору',            f1([[50,44],[50,26],[17,26],[17,19]]));
+E('hall', 'energy', 1,  'walk', 'прямо и направо по коридору',           f1([[50,44],[50,26],[83,26],[83,19]]));
+E('hall', 'wc1',    1,  'walk', 'прямо и направо до конца коридора',     f1([[50,44],[50,27],[96,27]]));
+E('hall', 'cloak',  .5, 'walk', 'налево к стойке гардероба',             f1([[50,44],[18,44]]));
+E('hall', 'info',   .5, 'walk', 'направо к стойке инфоцентра',           f1([[50,44],[64,44],[64,53],[67,53]]));
+// второй этаж, от лестницы
+E('T', 'stage',    1,  'walk', 'по галерее направо к залу',              f2([[6,38],[6,26],[50,26],[50,13]]));
+E('T', 'workshop', .5, 'walk', 'по галерее к первой двери',              f2([[6,38],[6,26],[13,26],[13,19]]));
+E('T', 'cafe',     .5, 'walk', 'от лестницы сразу направо',              f2([[6,38],[6,44],[17,44],[17,47.5]]));
+E('T', 'media',    1,  'walk', 'по галерее до дальней двери справа',     f2([[6,38],[6,26],[87,26],[87,19]]));
+E('T', 'rest',     1,  'walk', 'по галерее на другую сторону атриума',   f2([[6,38],[6,26],[76,26],[76,44],[83,44],[83,48]]));
+E('T', 'wc2',      1,  'walk', 'по галерее до конца',                    f2([[6,38],[6,27],[96,27]]));
+// второй этаж, от лифта
+E('L2', 'stage',    1,  'walk', 'по галерее налево к залу',              f2([[85,38],[76,38],[76,26],[50,26],[50,13]]));
+E('L2', 'media',    .5, 'walk', 'из лифта прямо и направо',              f2([[85,38],[76,38],[76,26],[87,26],[87,19]]));
+E('L2', 'rest',     .5, 'walk', 'из лифта налево',                       f2([[85,38],[76,38],[76,44],[83,44],[83,48]]));
+E('L2', 'wc2',      .5, 'walk', 'из лифта направо, в конец галереи',     f2([[85,38],[76,38],[76,27],[96,27]]));
+E('L2', 'workshop', 1,  'walk', 'по галерее до дальней двери слева',     f2([[85,38],[76,38],[76,26],[13,26],[13,19]]));
+E('L2', 'cafe',     1,  'walk', 'по галерее на другую сторону атриума',  f2([[85,38],[76,38],[76,26],[6,26],[6,44],[17,44],[17,47.5]]));
+
+// ---------- Поиск пути ----------
+// Дейкстра от входа; banned — виды рёбер, которыми идти нельзя
+function shortest(dest, banned) {
+  const dist = { entrance: 0 }, prev = {}, done = new Set();
+  for (;;) {
+    let u = null;
+    for (const k in dist) if (!done.has(k) && (u === null || dist[k] < dist[u])) u = k;
+    if (u === null) return null;
+    if (u === dest) break;
+    done.add(u);
+    EDGES.forEach(e => {
+      if (e.a !== u || banned.includes(e.kind)) return;
+      const d = dist[u] + e.min;
+      if (!(e.b in dist) || d < dist[e.b]) { dist[e.b] = d; prev[e.b] = e; }
+    });
+  }
+  const edges = [];
+  for (let n = dest; n !== 'entrance'; n = prev[n].a) edges.unshift(prev[n]);
+  return edges;
+}
+
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Рёбра склеиваются в участки между названными остановками
+function toRoute(edges) {
+  const segs = []; let cur = null;
+  edges.forEach(e => {
+    if (!cur) cur = { from: cap(STOPS[e.a]), min: 0, notes: [], pts: [] };
+    cur.min += e.min; cur.notes.push(e.note);
+    e.pts.forEach(p => {
+      const last = cur.pts[cur.pts.length - 1];
+      if (!last || last.join() !== p.join()) cur.pts.push(p);
+    });
+    if (STOPS[e.b]) { cur.to = STOPS[e.b]; cur.note = cur.notes.join(', '); segs.push(cur); cur = null; }
+  });
+  const kinds = edges.map(e => e.kind);
+  const id = kinds.includes('stairs') ? 'stairs' : kinds.includes('lift') ? 'lift' : 'flat';
+  return {
+    id, segs,
+    name: { stairs: 'Через лестницу', lift: 'Через лифт', flat: 'По первому этажу' }[id],
+    total: segs.reduce((s, x) => s + x.min, 0),
+    path: [segs[0].from, ...segs.map(s => s.to)].join(' → '),
+    pts: segs.flatMap((s, i) => i ? s.pts.slice(1) : s.pts)
+  };
+}
+
+// Два варианта: лучший путь без лифта и лучший путь без лестницы. Потом отсекаем по условиям.
+function evaluate(state, dest) {
+  const seen = new Set();
+  const rows = [shortest(dest, ['lift']), shortest(dest, ['stairs'])]
+    .filter(Boolean).map(toRoute)
+    .filter(r => !seen.has(r.id) && seen.add(r.id))
+    .map(route => {
+      let reason = null;
+      if (route.id === 'stairs') {
+        if (state.stairsClosed) reason = 'лестничный проход закрыт';
+        else if (state.stepFree) reason = 'есть ступени';
+      } else if (route.id === 'lift' && !state.liftWorks) reason = 'лифт не работает';
+      return { route, total: route.total, reason };
+    });
+  const open = rows.filter(x => !x.reason).sort((a, b) => a.total - b.total);
+  return { rows, best: open[0] || null };
+}
+
+const num = n => String(n).replace('.', ',');
+function minutes(n) {
+  if (!Number.isInteger(n)) return num(n) + ' минуты';
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return n + ' минута';
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return n + ' минуты';
+  return n + ' минут';
+}
+
+// ---------- План здания ----------
+const ROOMS = [
+  { f: 0, r: [0,0,34,22],    name: 'Умный город', d: 'smart' },
+  { f: 0, r: [34,0,66,22],   name: 'Экспозиция',  d: 'expo' },
+  { f: 0, r: [66,0,100,22],  name: 'Энергия',     d: 'energy' },
+  { f: 0, r: [92,22,100,32], name: 'WC',          d: 'wc1' },
+  { f: 0, r: [0,46,34,60],   name: 'Гардероб',    d: 'cloak' },
+  { f: 0, r: [66,46,100,60], name: 'Инфоцентр',   d: 'info' },
+  { f: 1, r: [0,0,26,22],    name: 'Мастерская',  d: 'workshop' },
+  { f: 1, r: [26,0,74,22],   name: 'Сцена',       d: 'stage' },
+  { f: 1, r: [74,0,100,22],  name: 'Медиацентр',  d: 'media' },
+  { f: 1, r: [92,22,100,32], name: 'WC',          d: 'wc2' },
+  { f: 1, r: [0,46,34,60],   name: 'Кафе',        d: 'cafe' },
+  { f: 1, r: [66,46,100,60], name: 'Отдых',       d: 'rest' }
+];
+const STAIR = [12,34,30,42];   // пролёт: низ у x=30, верх у x=12
+const LIFT  = [80,33,90,43];
+const FLOOR1 = [[0,0],[100,0],[100,60],[0,60]];
+// второй этаж: галерея вокруг атриума над холлом
+const FLOOR2 = [[0,0],[100,0],[100,60],[66,60],[66,30],[34,30],[34,60],[0,60]];
+
+// Стены: [этаж, x0, y0, x1, y1, вид]. Разрывы между отрезками — двери.
+const WALLS = [];
+const W = (f, kind, list) => list.forEach(s => WALLS.push([f, ...s, kind]));
+const LIFT_WALLS = [[80,33,90,33],[90,33,90,43],[80,43,90,43],[80,33,80,35],[80,41,80,43]];
+W(0, 'w', [
+  [0,0,100,0],[0,0,0,60],[100,0,100,60],[0,60,44,60],[56,60,100,60],        // наружные, вход 44..56
+  [0,22,14,22],[20,22,34,22],[34,0,34,22],                                     // Умный город
+  [34,22,47,22],[53,22,66,22],[66,0,66,22],                                    // Экспозиция
+  [66,22,80,22],[86,22,100,22],                                                // Энергия
+  [92,22,92,25],[92,29,92,32],[92,32,100,32],                                  // WC
+  [0,46,12,46],[24,46,34,46],[34,46,34,60],                                    // Гардероб
+  [66,46,100,46],[66,46,66,49],[66,57,66,60]                                   // Инфоцентр
+]);
+W(0, 'l', LIFT_WALLS);
+W(1, 'w', [
+  [0,0,100,0],[0,0,0,60],[100,0,100,60],[0,60,34,60],[66,60,100,60],
+  [0,22,10,22],[16,22,26,22],[26,0,26,22],                                     // Мастерская
+  [26,22,46,22],[54,22,74,22],[74,0,74,22],                                    // зал сцены
+  [74,22,84,22],[90,22,100,22],                                                // Медиацентр
+  [92,22,92,25],[92,29,92,32],[92,32,100,32],                                  // WC
+  [0,46,8,46],[26,46,34,46],                                                   // Кафе
+  [66,46,74,46],[92,46,100,46]                                                 // Отдых
+]);
+W(1, 'r', [
+  [34,30,34,60],[34,30,66,30],[66,30,66,60],                                   // ограждение атриума
+  [12,34,30,34],[12,42,30,42],[30,34,30,42]                                    // ограждение лестницы
+]);
+W(1, 'l', LIFT_WALLS);
+const WALL_H = { w: 6, l: 6, r: 2.4 };
+
+// Обстановка: r — прямоугольник [x0,y0,x1,y1], c — круг [cx,cy,r]
+const FURN = [];
+const F = (f, cls, type, list) => list.forEach(g => FURN.push({ f, cls, type, g }));
+// этаж 1
+F(0, 'fx', 'r', [[5,5,11,10],[15,5,21,10],[25,5,31,10],[6,14,12,18],                 // стенды «Умный город»
+                 [37,3,39,13],[61,3,63,13],[70,15,82,17],                           // панели
+                 [70,49,72,57],[72,55,86,57],                                       // стойка инфоцентра
+                 [3,50,31,50.7],[3,53,31,53.7],[3,56,31,56.7],                      // вешалки
+                 [38,50,44,51.5],[56,50,62,51.5]]);                                 // скамьи в холле
+F(0, 'fx', 'c', [[26,15,2.6],[50,10,5.5],[74,8,3],[84,8,3],[93,8,3]]);
+F(0, 'in', 'c', [[50,10,2.4]]);
+F(0, 'dk', 'r', [[12,45.4,24,46.6],                                                 // стойка гардероба
+                 [37.2,33.2,38.8,34.8],[61.2,33.2,62.8,34.8],[37.2,55.2,38.8,56.8],[61.2,55.2,62.8,56.8], // колонны
+                 [44,53,45.2,56],[47.4,53,48.6,56],[51.4,53,52.6,56],[54.8,53,56,56], // турникеты
+                 [96.6,48,97.4,58]]);                                               // экран
+F(0, 'gr', 'c', [[36.5,58,1.3],[63.5,58,1.3]]);
+// этаж 2
+F(1, 'fx', 'r', [[4,4,12,8],[15,4,23,8],[4,12,12,16],[15,12,23,16],                  // столы мастерской
+                 [78,4,96,6],                                                       // стол медиацентра
+                 [2,56,20,58],                                                      // стойка кафе
+                 [70,54,82,57],[86,54,98,57],                                       // диваны
+                 [38,27.4,46,28.6],[54,27.4,62,28.6]]);                             // скамьи галереи
+F(1, 'fx', 'c', [[82,14,2.2],[92,14,2.2],[6,51,1.7],[13,52,1.7],[21,52,1.7],[28,53,1.7],[76,51,1.5],[92,50,1.5]]);
+F(1, 'in', 'c', [[3.6,51,.7],[8.4,51,.7],[10.6,52,.7],[15.4,52,.7],[18.6,52,.7],[23.4,52,.7],[25.6,53,.7],[30.4,53,.7]]); // стулья
+F(1, 'dk', 'r', [[38,3,62,8],[76,1,98,1.8]]);                                       // сцена, экраны
+F(1, 'gr', 'c', [[68,58,1.2],[98,48.5,1.2],[2.5,24.5,1.2]]);
+// места в зале: два блока по обе стороны прохода
+for (let row = 0; row < 4; row++) for (let i = 0; i < 7; i++) {
+  const y = 11 + row * 2.8;
+  FURN.push({ f: 1, cls: 'st', type: 'r', g: [29.5 + i * 2.4, y, 31.3 + i * 2.4, y + 1.6] });
+  FURN.push({ f: 1, cls: 'st', type: 'r', g: [54.5 + i * 2.4, y, 56.3 + i * 2.4, y + 1.6] });
+}
+
+// ---------- Проекция ----------
+const H = 56;                       // высота этажа в единицах плана
+// az — поворот, el — наклон камеры в градусах (90 — строго сверху), px/py — сдвиг при увеличении
+const view = { t: 0, target: 0, az: -0.45, el: 38, zoom: 1, px: 0, py: 0, unit: 1 };
+let floors = 'both';                // какие этажи показаны: 'both', 0 или 1
+let big = false;                    // крупный шрифт и контраст
+const visible = f => floors === 'both' || floors === f;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const svg = document.getElementById('map');
+const wrap = svg.parentElement;
+let side = true;                    // 2D: этажи рядом или один над другим
+
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+
+function P(x, y, z, lf, dz) {
+  const t = ease(view.t);
+  const a = view.az * t;
+  const e = Math.PI / 2 - (Math.PI / 2 - view.el * Math.PI / 180) * t;
+  const X = x - 50, Y = y - 30;
+  const xr = X * Math.cos(a) - Y * Math.sin(a);
+  const yr = X * Math.sin(a) + Y * Math.cos(a);
+  const both = floors === 'both';   // один этаж стоит по центру, два раскладываются рядом
+  const ox = side && both ? (lf - .5) * 114 : 0;
+  const oy = !side && both ? (.5 - lf) * 76 : 0;
+  return [
+    xr + ox * (1 - t),
+    yr * Math.sin(e) - ((z - (both ? .5 : floors)) * H - (dz || 0)) * Math.cos(e) + oy * (1 - t)
+  ];
+}
+const str = pts => pts.map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+const poly = (xy, z, lf, dz) => str(xy.map(p => P(p[0], p[1], z, lf, dz)));
+const rect = (r, z, lf, dz) => poly([[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]], z, lf, dz);
+function circle(c, z, lf) {
+  const pts = [];
+  for (let i = 0; i < 16; i++) {
+    const k = i / 16 * Math.PI * 2;
+    pts.push([c[0] + Math.cos(k) * c[2], c[1] + Math.sin(k) * c[2]]);
+  }
+  return poly(pts, z, lf);
+}
+
+function label(x, y, z, lf, text, cls, dy) {
+  const p = P(x, y, z, lf);
+  return `<text x="${p[0].toFixed(2)}" y="${(p[1] + (dy || 0)).toFixed(2)}" class="${cls}">${text}</text>`;
+}
+// метка времени ставится на середину самого длинного ровного отрезка участка
+function badge(pts, text) {
+  let best = null, len = -1;
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i-1], q = pts[i];
+    if (p[2] !== q[2] || p[3] !== q[3] || !visible(p[3])) continue;
+    const l = Math.hypot(q[0]-p[0], q[1]-p[1]);
+    if (l > len) { len = l; best = p.map((v, k) => (v + q[k]) / 2); }
+  }
+  if (!best) return '';
+  const k = big ? 1.35 : 1;
+  const p = P(...best), w = (4.6 + text.length * 1.45) * k, h = 4.8 * k;
+  return `<rect class="bdg" x="${(p[0] - w/2).toFixed(2)}" y="${(p[1] - h/2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="1.2"/>` +
+         `<text class="bdt" x="${p[0].toFixed(2)}" y="${(p[1] + 1.05 * k).toFixed(2)}">${text}</text>`;
+}
+
+// ---------- Отрисовка ----------
+let state = { stepFree: false, liftWorks: true, stairsClosed: false };
+let dest = 'stage';
+let stepIdx = null;    // null — обзор всего пути, иначе номер текущего участка
+let voice = false;
+let walkPath = null;   // точки для движущейся метки
+let walker = null;
+
+function lineMarkup(pts, cls) {
+  let out = '', run = [pts[0]];
+  const flush = () => {
+    if (run.length > 1 && visible(run[0][3])) out += `<polyline class="${cls}" points="${str(run.map(p => P(...p)))}"/>`;
+  };
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i-1], q = pts[i];
+    if (q[3] !== p[3]) {                       // переход между этажами
+      flush();
+      if (floors === 'both') out += `<polyline class="${cls} jump" points="${str([P(...p), P(...q)])}"/>`;
+      else if (cls === 'rt') {                 // показан один этаж: подписываем, куда уходит путь
+        if (visible(p[3])) out += label(p[0], p[1], p[2], p[3], `на ${q[3] + 1} этаж`, 'hop', -2.6);
+        else out += label(q[0], q[1], q[2], q[3], `с ${p[3] + 1} этажа`, 'hop', -2.6);
+      }
+      run = [q];
+    } else run.push(q);
+  }
+  flush();
+  return out;
+}
+
+function stairMarkup(z0, z1, lf, closed, opacity) {
+  const [x0, y0, x1, y1] = STAIR;
+  let s = `<g class="stair${closed ? ' closed' : ''}" opacity="${opacity}">`;
+  const n = 12;
+  for (let i = 0; i <= n; i++) {
+    const k = i / n, x = x1 - (x1 - x0) * k, z = z0 + (z1 - z0) * k;
+    s += `<polyline points="${str([P(x, y0, z, lf), P(x, y1, z, lf)])}"/>`;
+  }
+  s += `<polyline class="rl2" points="${str([P(x1, y0, z0, lf), P(x0, y0, z1, lf)])}"/>`;
+  s += `<polyline class="rl2" points="${str([P(x1, y1, z0, lf), P(x0, y1, z1, lf)])}"/>`;
+  if (closed) {
+    s += `<polyline class="x" points="${str([P(x1, y0, z0, lf), P(x0, y1, z1, lf)])}"/>`;
+    s += `<polyline class="x" points="${str([P(x1, y1, z0, lf), P(x0, y0, z1, lf)])}"/>`;
+  }
+  return s + '</g>';
+}
+
+function roomMarkup(f) {
+  return ROOMS.filter(r => r.f === f).map(r =>
+    `<polygon class="room${r.d === dest ? ' sel' : ''}" data-dest="${r.d}" points="${rect(r.r, f, f)}"/>`).join('');
+}
+function roomLabels(f) {
+  return ROOMS.filter(r => r.f === f && r.d !== dest && r.d !== 'stage').map(r =>
+    label((r.r[0]+r.r[2])/2, (r.r[1]+r.r[3])/2, f, f, r.name, 'rl', 1)).join('');
+}
+function furnMarkup(f) {
+  return FURN.filter(o => o.f === f).map(o =>
+    `<polygon class="${o.cls}" points="${o.type === 'r' ? rect(o.g, f, f) : circle(o.g, f, f)}"/>`).join('');
+}
+function wallMarkup(f, liftOff) {
+  const a = view.az * ease(view.t);
+  return WALLS.filter(w => w[0] === f)
+    .map(w => ({ w, d: ((w[1] + w[3]) / 2 - 50) * Math.sin(a) + ((w[2] + w[4]) / 2 - 30) * Math.cos(a) }))
+    .sort((p, q) => p.d - q.d)                       // дальние стены рисуем первыми
+    .map(({ w }) => {
+      const [, x0, y0, x1, y1, kind] = w, h = WALL_H[kind];
+      const dir = y0 === y1 ? 'h' : 'v';
+      const cls = kind === 'l' ? 'wl' + (liftOff ? ' off' : '') : kind === 'r' ? 'wr' : 'ww ' + dir;
+      return `<polygon class="${cls}" points="${str([P(x0,y0,f,f), P(x1,y1,f,f), P(x1,y1,f,f,-h), P(x0,y0,f,f,-h)])}"/>`;
+    }).join('');
+}
+
+function draw() {
+  const t = ease(view.t);
+  const res = evaluate(state, dest);
+  const liftOff = !state.liftWorks;
+  const D = DEST[dest];
+  const both = floors === 'both';
+  const k = big ? 1.35 : 1;                       // крупный режим: подписи и линии толще
+  const soft = big ? '#1c1d1a' : '#55564f';
+  let s = `<style>
+    .slab{fill:#fbfaf7;stroke:#1c1d1a;stroke-width:.4;stroke-linejoin:round}
+    .edge{fill:#b9b4a7;stroke:#b9b4a7;stroke-width:.5;stroke-linejoin:round}
+    .room{fill:#efebe3}
+    .room.sel{fill:#dcebe6}
+    .ww{stroke:#33342f;stroke-width:.45;stroke-linejoin:round}
+    .ww.h{fill:#e2ddd2}.ww.v{fill:#d0cabd}
+    .wr{fill:#c9d9d4;fill-opacity:.55;stroke:#5f7f78;stroke-width:.3;stroke-linejoin:round}
+    .wl{fill:#c5ddd6;fill-opacity:.8;stroke:#0c6a5b;stroke-width:.45;stroke-linejoin:round}
+    .wl.off{fill:#ecd2cc;stroke:#a8392a}
+    .fx{fill:#ddd7ca;stroke:#8f8b80;stroke-width:.2;stroke-linejoin:round}
+    .in{fill:#f6f3ec;stroke:#8f8b80;stroke-width:.2}
+    .st{fill:#cbc4b4;stroke:#8f8b80;stroke-width:.15}
+    .dk{fill:#2b2c28}
+    .gr{fill:#a9c2ad;stroke:#6f8f76;stroke-width:.2}
+    .lift{fill:#dcebe6;stroke:none}
+    .lift.off{fill:#f3dfda}
+    .shaft{stroke:#0c6a5b;stroke-width:.3;fill:none}
+    .shaft.off{stroke:#a8392a}
+    .stair polyline{stroke:#55564f;stroke-width:.3;fill:none}
+    .stair .rl2{stroke-width:.5}
+    .stair.closed polyline{stroke:#a8392a}
+    .stair .x{stroke-width:.8}
+    text{font-family:"Segoe UI",system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#fbfaf7;stroke-width:.9;stroke-linejoin:round}
+    .rl{font-size:${2.8 * k}px;fill:${soft};stroke:#efebe3}
+    .kl{font-size:${3.1 * k}px;font-weight:600;fill:#1c1d1a}
+    .kl.off{fill:#a8392a}
+    .hop{font-size:${3 * k}px;font-weight:700;fill:#0c6a5b}
+    .fl{font-size:${3.4 * k}px;font-weight:600;fill:${soft};text-anchor:start;stroke:none}
+    .pin{font-size:${3.8 * k}px;font-weight:700;fill:#0c6a5b}
+    .pin.dim{fill:#1c1d1a}
+    .rt{fill:none;stroke:#0c6a5b;stroke-width:${1.5 * k};stroke-linecap:round;stroke-linejoin:round}
+    .rt.jump{stroke-width:.9;stroke-dasharray:1.6 1.8}
+    .rt.rest{stroke:#8fb9b0;stroke-width:1.1}
+    .rt.rest.jump{stroke-width:.7}
+    .alt{fill:none;stroke:#9b9b93;stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}
+    .alt.jump{stroke-width:.5;stroke-dasharray:1.6 1.8}
+    .dot{fill:#fbfaf7;stroke:#0c6a5b;stroke-width:.8}
+    .end{fill:#0c6a5b;stroke:#fbfaf7;stroke-width:.6}
+    .end.dim,.dot.dim{fill:#fbfaf7;stroke:#1c1d1a}
+    .bdg{fill:#0c6a5b;stroke:#fbfaf7;stroke-width:.4}
+    .bdt{font-size:${2.9 * k}px;font-weight:600;fill:#fff;stroke:none}
+    .me{fill:#1c1d1a;stroke:#fff;stroke-width:.7}
+  </style>`;
+
+  // этаж 1
+  if (visible(0)) {
+    s += `<polygon class="edge" points="${poly(FLOOR1, 0, 0, 2.5)}"/>`;
+    s += `<polygon class="slab" points="${poly(FLOOR1, 0, 0)}"/>`;
+    s += roomMarkup(0) + furnMarkup(0);
+    s += `<polygon class="lift${liftOff ? ' off' : ''}" points="${rect(LIFT, 0, 0)}"/>`;
+    s += stairMarkup(0, 1, 0, state.stairsClosed, 1);
+    s += wallMarkup(0, liftOff) + roomLabels(0);
+    s += label(57, 34, 0, 0, 'Холл', 'rl', 1);
+    s += label(85, 30.5, 0, 0, liftOff ? 'Лифт не работает' : 'Лифт', 'kl' + (liftOff ? ' off' : ''));
+    s += label(21, 31.5, 0, 0, state.stairsClosed ? 'Лестница закрыта' : 'Лестница', 'kl' + (state.stairsClosed ? ' off' : ''));
+  }
+
+  // шахта лифта (только в 3D и когда видны оба этажа)
+  if (t > 0.02 && both) {
+    const c = [[LIFT[0],LIFT[1]],[LIFT[2],LIFT[1]],[LIFT[2],LIFT[3]],[LIFT[0],LIFT[3]]];
+    s += `<g opacity="${t}">` + c.map(p =>
+      `<polyline class="shaft${liftOff ? ' off' : ''}" points="${str([P(p[0],p[1],0,0,-6), P(p[0],p[1],1,1)])}"/>`).join('') + '</g>';
+  }
+
+  // этаж 2 (с проёмом над лестницей)
+  const hole = [[STAIR[0],STAIR[1]],[STAIR[2],STAIR[1]],[STAIR[2],STAIR[3]],[STAIR[0],STAIR[3]]];
+  const d2 = dz => 'M' + poly(FLOOR2, 1, 1, dz).replace(/ /g, 'L') + 'Z M' + poly(hole, 1, 1, dz).replace(/ /g, 'L') + 'Z';
+  if (visible(1)) {
+    const hatch = both ? 1 - t : 1;               // без первого этажа лестницу в проёме рисуем плоско
+    s += `<path class="edge" fill-rule="evenodd" d="${d2(2.5)}"/>`;
+    s += `<path class="slab" fill-rule="evenodd" fill-opacity="${both ? 1 - .12 * t : 1}" d="${d2(0)}"/>`;
+    s += roomMarkup(1) + furnMarkup(1);
+    s += `<polygon class="lift${liftOff ? ' off' : ''}" points="${rect(LIFT, 1, 1)}"/>`;
+    if (hatch > 0.02) s += stairMarkup(1, 1, 1, state.stairsClosed, hatch);
+    s += wallMarkup(1, liftOff) + roomLabels(1);
+    if (dest !== 'stage') s += label(50, 16, 1, 1, 'Сцена', 'rl', 1);
+    s += label(85, 30.5, 1, 1, liftOff && !both ? 'Лифт не работает' : 'Лифт', 'kl' + (liftOff ? ' off' : ''));
+    s += label(21, 31.5, 1, 1, state.stairsClosed && !both ? 'Лестница закрыта' : 'Лестница', 'kl' + (state.stairsClosed ? ' off' : ''));
+  }
+
+  // маршруты
+  res.rows.forEach(x => {
+    if (!x.reason && res.best && x.route !== res.best.route) s += lineMarkup(x.route.pts, 'alt');
+  });
+  const dim = res.best ? '' : ' dim';
+  const segs = res.best ? res.best.route.segs : [];
+  const cur = i => stepIdx === null || stepIdx === i;
+  segs.forEach((seg, i) => { if (!cur(i)) s += lineMarkup(seg.pts, 'rt rest'); });
+  segs.forEach((seg, i) => { if (cur(i)) s += lineMarkup(seg.pts, 'rt'); });
+  segs.slice(0, -1).forEach(seg => {
+    const q = seg.pts[seg.pts.length - 1];
+    if (!visible(q[3])) return;
+    const p = P(...q);
+    s += `<circle class="dot" cx="${p[0].toFixed(2)}" cy="${p[1].toFixed(2)}" r="${1.2 * k}"/>`;
+  });
+  const a = P(50, 58, 0, 0), b = P(D.p[0], D.p[1], D.f, D.f);
+  if (visible(0)) s += `<circle class="dot${dim}" cx="${a[0].toFixed(2)}" cy="${a[1].toFixed(2)}" r="${1.7 * k}"/>`;
+  if (visible(D.f)) s += `<circle class="end${dim}" cx="${b[0].toFixed(2)}" cy="${b[1].toFixed(2)}" r="${2.1 * k}"/>`;
+  segs.forEach((seg, i) => { if (cur(i)) s += badge(seg.pts, num(seg.min) + ' мин'); });
+  if (visible(0)) s += label(50, 58, 0, 0, 'Вход', 'pin' + dim, 7 * k);
+  if (visible(D.f)) s += label(D.p[0], D.p[1], D.f, D.f, D.pin, 'pin' + dim, -3.4 * k);
+  if (res.best) s += `<circle id="walker" class="me" r="${1.5 * k}" cx="${a[0].toFixed(2)}" cy="${a[1].toFixed(2)}"/>`;
+
+  // подписи этажей
+  if (visible(0)) s += label(0, 60, 0, 0, '1 этаж', 'fl', 6 * k);
+  if (visible(1)) s += label(0, 60, 1, 1, '2 этаж', 'fl', 6 * k);
+
+  // рамка обзора: плавно между 2D и 3D, затем масштаб и сдвиг
+  const v2 = !both ? [-58, -38, 116, 84] : side ? [-112, -36, 224, 82] : [-55, -72, 110, 154];
+  const el = view.el * Math.PI / 180;
+  const hy = 58.3 * Math.sin(el), hz = (both ? H / 2 : 0) * Math.cos(el);
+  const v3 = [-64, -hy - hz - 10, 128, 2 * hy + 2 * hz + 24];
+  const vb = v2.map((n, i) => n + (v3[i] - n) * t);
+  const w = vb[2] / view.zoom, h = vb[3] / view.zoom;
+  const mx = (vb[2] - w) / 2, my = (vb[3] - h) / 2;
+  view.px = clamp(view.px, -mx, mx); view.py = clamp(view.py, -my, my);
+  svg.setAttribute('viewBox', [vb[0] + mx + view.px, vb[1] + my + view.py, w, h].map(n => n.toFixed(2)).join(' '));
+  view.unit = Math.max(w / (svg.clientWidth || 1), h / (svg.clientHeight || 1));   // единиц схемы в пикселе
+  svg.innerHTML = s;
+
+  walker = svg.querySelector('#walker');
+  walkPath = res.best ? buildWalk(stepIdx === null ? res.best.route.pts : segs[stepIdx].pts) : null;
+  placeWalker(performance.now());
+}
+
+// ---------- Движущаяся метка посетителя ----------
+function buildWalk(pts) {
+  const legs = []; let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i-1], q = pts[i];
+    const len = Math.max(8, Math.hypot(q[0]-p[0], q[1]-p[1], (q[2]-p[2]) * 22));
+    legs.push({ p, q, from: total, len }); total += len;
+  }
+  return { legs, total };
+}
+const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function placeWalker(now) {
+  if (!walker || !walkPath) return;
+  const cycle = walkPath.total * 55 + 1500;            // мс на проход плюс пауза в конце
+  const d = still ? 0 : Math.min(walkPath.total, (now % cycle) / 55);
+  const leg = walkPath.legs.find(l => d <= l.from + l.len) || walkPath.legs[walkPath.legs.length - 1];
+  const k = Math.min(1, (d - leg.from) / leg.len);
+  const at = leg.p.map((v, i) => v + (leg.q[i] - v) * k);
+  const pos = P(...at);
+  walker.setAttribute('opacity', visible(Math.round(at[3])) ? 1 : 0);   // на скрытом этаже метку не видно
+  walker.setAttribute('cx', pos[0].toFixed(2));
+  walker.setAttribute('cy', pos[1].toFixed(2));
+}
+if (!still) (function tick(now) { placeWalker(now); requestAnimationFrame(tick); })(performance.now());
+
+// ---------- Голос ----------
+// Подсказки записаны заранее (папка audio, синтез Silero): у каждой фразы свой ключ-файл.
+// Если файла нет, говорит системный голос браузера.
+const canSpeak = true;
+const player = new Audio();
+const MIN_WORDS = { 0.5: 'полминуты', 1: 'одна минута', 1.5: 'полторы минуты', 2: 'две минуты',
+  2.5: 'две с половиной минуты', 3: 'три минуты', 3.5: 'три с половиной минуты', 4: 'четыре минуты',
+  4.5: 'четыре с половиной минуты', 5: 'пять минут', 5.5: 'пять с половиной минут', 6: 'шесть минут' };
+const ORD = ['первый', 'второй', 'третий'], OF = { 2: 'двух', 3: 'трёх' };
+const plain = s => s.replace(/[«»]/g, '').replace(/2 этаж/g, 'второй этаж');
+function headline() { return state.stepFree ? 'Доступного пути нет' : 'Маршрутов нет'; }
+
+// фраза для текущего состояния: ключ файла и текст словами (без цифр, чтобы синтезатор читал верно)
+function line(st, d, step) {
+  const res = evaluate(st, d);
+  if (!res.best) return {
+    key: `none-${st.stepFree ? 1 : 0}${st.stairsClosed ? 1 : 0}`,
+    text: (st.stepFree ? 'Доступного пути нет' : 'Маршрутов нет') + '. ' +
+          res.rows.map(x => `${x.route.name}: ${x.reason}.`).join(' ')
+  };
+  const r = res.best.route;
+  if (step === null) return {
+    key: `sum-${d}-${r.id}`,
+    text: plain(`Маршрут: ${r.path.toLowerCase().replace(/ → /g, ', ')}. Всего ${MIN_WORDS[r.total]}.`)
+  };
+  const s = r.segs[step];
+  return {
+    key: `step-${d}-${r.id}-${step + 1}`,
+    text: plain(`Шаг ${ORD[step]} из ${OF[r.segs.length]}. ${s.from}, затем ${s.to}. ${cap(s.note)}. ${cap(MIN_WORDS[s.min])}.`)
+  };
+}
+function spokenText() { return line(state, dest, stepIdx).text; }
+
+// полный список фраз для записи: перебор всех назначений, условий и шагов
+function allLines() {
+  const out = {};
+  const add = l => { out[l.key] = l.text; };
+  DESTS.forEach(d => {
+    for (let m = 0; m < 8; m++) {
+      const st = { stepFree: !!(m & 1), liftWorks: !(m & 2), stairsClosed: !!(m & 4) };
+      const res = evaluate(st, d.id);
+      add(line(st, d.id, null));
+      if (res.best) res.best.route.segs.forEach((_, i) => add(line(st, d.id, i)));
+    }
+  });
+  return out;
+}
+
+function sayFallback(text) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ru-RU';
+  speechSynthesis.speak(u);
+}
+function hush() {
+  player.pause();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function say() {
+  if (!voice) return;
+  hush();
+  const l = line(state, dest, stepIdx);
+  player.onerror = () => sayFallback(l.text);
+  player.src = `audio/${l.key}.wav`;
+  player.play().catch(() => {});
+}
+
+// ---------- Панель ----------
+function renderPanel() {
+  const res = evaluate(state, dest);
+  const box = document.getElementById('result');
+  const voiceRow = canSpeak ? `<label class="switch voice">
+      <span>Голосовые подсказки</span>
+      <input type="checkbox" role="switch" data-act="voice"${voice ? ' checked' : ''}><span class="track"></span>
+    </label>` : '';
+  if (res.best) {
+    const r = res.best.route, n = r.segs.length;
+    const others = res.rows.filter(x => x.route !== r);
+    const why = others.map(x => x.reason
+      ? `${x.route.name} не подходит: ${x.reason}.`
+      : `Это быстрее, чем ${x.route.name.toLowerCase()} (${minutes(x.total)}).`).join(' ');
+    const bar = stepIdx === null
+      ? `<div class="stepbar"><button type="button" class="btn primary wide" data-act="start">Пройти по шагам</button></div>`
+      : `<div class="stepbar">
+          <button type="button" class="btn" data-act="prev">Назад</button>
+          <span class="count">Шаг ${stepIdx + 1} из ${n}</span>
+          <button type="button" class="btn primary" data-act="next">${stepIdx === n - 1 ? 'Готово' : 'Далее'}</button>
+        </div>`;
+    box.className = 'result ok';
+    box.innerHTML = `<h2>Ваш путь</h2>
+      <div class="path">${r.path}</div>
+      <div class="total">Всего <b>${minutes(r.total)}</b></div>
+      <ol class="steps">${r.segs.map((s, i) =>
+        `<li${stepIdx === i ? ' class="cur"' : ''}><span>${s.from} → ${s.to}<small>${s.note}</small></span><span class="min">${num(s.min)} мин</span></li>`).join('')}</ol>
+      ${why ? `<p class="why">${why}</p>` : ''}${bar}${voiceRow}`;
+  } else {
+    box.className = 'result none';
+    box.innerHTML = `<h2>Пройти нельзя</h2>
+      <div class="path">${headline()}</div>
+      <ul class="reasons">${res.rows.map(x =>
+        `<li><b>${x.route.name}:</b> ${x.reason}.</li>`).join('')}</ul>
+      <p class="why">Измените условия или дождитесь, пока проход откроют.</p>${voiceRow}`;
+  }
+  document.getElementById('compare').innerHTML = res.rows.map(x => {
+    const tag = x.reason ? `<span class="tag off">${x.reason}</span>`
+      : (res.best && x.route === res.best.route ? '<span class="tag pick">выбран</span>'
+      : '<span class="tag slow">доступен, дольше</span>');
+    return `<tr><td>${x.route.name}</td><td class="t">${num(x.total)} мин</td><td>${tag}</td></tr>`;
+  }).join('');
+}
+
+function refresh(speak) {
+  renderPanel(); draw();
+  if (speak) say();
+}
+
+document.getElementById('result').addEventListener('click', e => {
+  const act = e.target.dataset && e.target.dataset.act;
+  if (!act || act === 'voice') return;
+  const res = evaluate(state, dest);
+  if (!res.best) return;
+  const n = res.best.route.segs.length;
+  if (act === 'start') stepIdx = 0;
+  else if (act === 'next') stepIdx = stepIdx === n - 1 ? null : stepIdx + 1;
+  else if (act === 'prev') stepIdx = stepIdx === 0 ? null : stepIdx - 1;
+  refresh(true);
+});
+document.getElementById('result').addEventListener('change', e => {
+  if (e.target.dataset.act !== 'voice') return;
+  voice = e.target.checked;
+  if (voice) say(); else hush();
+});
+
+// ---------- Условия ----------
+const sel = document.getElementById('dest');
+sel.innerHTML = [1, 0].map(f =>
+  `<optgroup label="${f + 1} этаж">${DESTS.filter(d => d.f === f).map(d =>
+    `<option value="${d.id}">${d.name}</option>`).join('')}</optgroup>`).join('');
+sel.value = dest;
+
+function apply(next, nextDest) {
+  Object.assign(state, next);
+  if (nextDest) dest = nextDest;
+  stepIdx = null;
+  ['stepFree', 'liftWorks', 'stairsClosed'].forEach(id => { document.getElementById(id).checked = state[id]; });
+  sel.value = dest;
+  refresh(true);
+}
+['stepFree', 'liftWorks', 'stairsClosed'].forEach(id => {
+  document.getElementById(id).addEventListener('change', e => apply({ [id]: e.target.checked }));
+});
+sel.addEventListener('change', () => apply({}, sel.value));
+
+// ---------- Вид 2D / 3D ----------
+let raf = 0;
+function setMode(to) {
+  view.target = to;
+  document.getElementById('btn2d').setAttribute('aria-pressed', String(to === 0));
+  document.getElementById('btn3d').setAttribute('aria-pressed', String(to === 1));
+  svg.classList.toggle('is3d', to === 1);
+  document.getElementById('hint').textContent = to === 1 ? 'Тяните схему: в стороны — поворот, вверх и вниз — наклон' : '';
+  view.px = view.py = 0;
+  syncTools();
+  cancelAnimationFrame(raf);
+  const from = view.t, start = performance.now();
+  const step = now => {
+    const k = Math.min(1, (now - start) / 650);
+    view.t = from + (to - from) * k;
+    draw();
+    if (k < 1) raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+document.getElementById('btn2d').addEventListener('click', () => setMode(0));
+document.getElementById('btn3d').addEventListener('click', () => setMode(1));
+
+// нажатие на помещение выбирает назначение, протяжка в 3D поворачивает схему
+// ---------- Этажи, масштаб, наклон ----------
+const ZOOMS = [1, 1.5, 2.2, 3.2];
+function syncTools() {
+  document.querySelectorAll('#floorSeg button').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.floors === String(floors))));
+  document.getElementById('zoomOut').disabled = view.zoom === ZOOMS[0];
+  document.getElementById('zoomIn').disabled = view.zoom === ZOOMS[ZOOMS.length - 1];
+  document.getElementById('tiltTool').hidden = view.target !== 1;
+  document.getElementById('tiltDown').disabled = view.el <= 20;
+  document.getElementById('tiltUp').disabled = view.el >= 74;
+  // пока схему можно таскать, страница под пальцем не прокручивается
+  const grab = view.target === 1 || view.zoom > 1;
+  svg.style.touchAction = grab ? 'none' : 'pan-y';
+  svg.classList.toggle('is3d', grab);
+}
+document.getElementById('floorSeg').addEventListener('click', e => {
+  const v = e.target.dataset && e.target.dataset.floors;
+  if (v === undefined) return;
+  floors = v === 'both' ? 'both' : Number(v);
+  view.px = view.py = 0;
+  syncTools(); draw();
+});
+function zoomBy(step) {
+  const i = clamp(ZOOMS.indexOf(view.zoom) + step, 0, ZOOMS.length - 1);
+  view.zoom = ZOOMS[i];
+  if (view.zoom === 1) view.px = view.py = 0;
+  syncTools(); draw();
+}
+function tiltBy(deg) {
+  view.el = clamp(view.el + deg, 20, 74);
+  syncTools(); draw();
+}
+document.getElementById('zoomOut').addEventListener('click', () => zoomBy(-1));
+document.getElementById('zoomIn').addEventListener('click', () => zoomBy(1));
+document.getElementById('tiltDown').addEventListener('click', () => tiltBy(-9));
+document.getElementById('tiltUp').addEventListener('click', () => tiltBy(9));
+
+// ---------- Крупный шрифт и контраст ----------
+const bigBox = document.getElementById('big');
+function setBig(on) {
+  big = on;
+  bigBox.checked = on;
+  document.body.classList.toggle('big', on);
+  try { localStorage.setItem('expo-big', on ? '1' : ''); } catch (e) {}
+  draw();
+}
+bigBox.addEventListener('change', () => setBig(bigBox.checked));
+
+let drag = null;
+svg.addEventListener('pointerdown', e => {
+  const room = e.target.closest ? e.target.closest('[data-dest]') : null;
+  drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false, dest: room ? room.dataset.dest : null };
+  if (view.target === 1 || view.zoom > 1) svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) drag.moved = true;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (drag.moved && view.target === 1) {          // 3D: поворот и наклон
+    svg.classList.add('drag');
+    view.az += dx * 0.008;
+    view.el = clamp(view.el + dy * 0.25, 20, 74);
+    syncTools(); draw();
+  } else if (drag.moved && view.zoom > 1) {       // 2D с увеличением: сдвиг
+    svg.classList.add('drag');
+    view.px -= dx * view.unit; view.py -= dy * view.unit;
+    draw();
+  }
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+svg.addEventListener('pointerup', () => {
+  const d = drag; drag = null; svg.classList.remove('drag');
+  if (d && !d.moved && d.dest) apply({}, d.dest);
+});
+svg.addEventListener('pointercancel', () => { drag = null; svg.classList.remove('drag'); });
+
+// ---------- Самопроверка ----------
+// Ожидаемые ответы записаны вручную по условию задачи, а не вычислены навигатором
+const STAIRS_OK = { path: 'Вход → холл → сцена', total: 4 };
+const LIFT_OK = { path: 'Вход → холл → лифт → сцена', total: 6 };
+const CASES = [
+  { stepFree: false, liftWorks: true,  stairsClosed: false, want: STAIRS_OK },
+  { stepFree: true,  liftWorks: true,  stairsClosed: false, want: LIFT_OK },
+  { stepFree: true,  liftWorks: false, stairsClosed: false, want: null },
+  { stepFree: false, liftWorks: false, stairsClosed: false, want: STAIRS_OK },
+  { stepFree: false, liftWorks: true,  stairsClosed: true,  want: LIFT_OK },
+  { stepFree: false, liftWorks: false, stairsClosed: true,  want: null },
+  { stepFree: true,  liftWorks: true,  stairsClosed: true,  want: LIFT_OK },
+  { stepFree: true,  liftWorks: false, stairsClosed: true,  want: null }
+];
+const show = w => w ? `${w.path}, ${w.total} мин` : 'пути нет';
+function runTests() {
+  let passed = 0;
+  const rows = CASES.map((c, i) => {
+    const res = evaluate(c, 'stage');
+    const got = res.best ? { path: res.best.route.path, total: res.best.total } : null;
+    const ok = show(got) === show(c.want);
+    if (ok) passed++;
+    const detail = got ? '' : ` <small>(${res.rows.map(x => x.reason).join('; ')})</small>`;
+    return `<tr>
+      <td>${c.stepFree ? 'нужен' : 'не нужен'}</td>
+      <td>${c.liftWorks ? 'работает' : 'не работает'}</td>
+      <td>${c.stairsClosed ? 'закрыта' : 'открыта'}</td>
+      <td>${show(c.want)}</td>
+      <td>${show(got)}${detail}</td>
+      <td><span class="tag ${ok ? 'pick' : 'off'}">${ok ? 'совпало' : 'не совпало'}</span></td>
+      <td><button type="button" class="link" data-case="${i}">показать</button></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('testOut').innerHTML =
+    `<p class="sum ${passed === CASES.length ? 'good' : 'bad'}">Совпало ${passed} из ${CASES.length}</p>
+     <table><thead><tr><th>Путь без ступеней</th><th>Лифт</th><th>Лестница</th><th>Ожидается</th><th>Ответ навигатора</th><th>Итог</th><th></th></tr></thead>
+     <tbody>${rows}</tbody></table>`;
+}
+document.getElementById('runTests').addEventListener('click', runTests);
+document.getElementById('testOut').addEventListener('click', e => {
+  const i = e.target.dataset && e.target.dataset.case;
+  if (i === undefined) return;
+  const { want, ...c } = CASES[i];
+  apply(c, 'stage');
+  document.querySelector('.layout').scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
+});
+
+function fit() {
+  side = wrap.clientWidth / wrap.clientHeight > 1.3;
+  draw();
+}
+new ResizeObserver(fit).observe(wrap);
+try { if (localStorage.getItem('expo-big')) { big = true; bigBox.checked = true; document.body.classList.add('big'); } } catch (e) {}
+// Состояние можно задать в адресе: ?dest=cafe&sf=1&lift=0&stairs=0&view=3d&floors=1&step=2
+(function fromUrl() {
+  const q = new URLSearchParams(location.search);
+  if (DEST[q.get('dest')]) dest = q.get('dest');
+  state.stepFree = q.get('sf') === '1';
+  state.liftWorks = q.get('lift') !== '0';
+  state.stairsClosed = q.get('stairs') === '0';
+  if (q.get('floors') === '1' || q.get('floors') === '2') floors = Number(q.get('floors')) - 1;
+  if (q.get('view') === '3d') {
+    view.t = view.target = 1;
+    document.getElementById('btn2d').setAttribute('aria-pressed', 'false');
+    document.getElementById('btn3d').setAttribute('aria-pressed', 'true');
+  }
+  const best = evaluate(state, dest).best, n = Number(q.get('step'));
+  if (best && n >= 1 && n <= best.route.segs.length) stepIdx = n - 1;
+  ['stepFree', 'liftWorks', 'stairsClosed'].forEach(id => { document.getElementById(id).checked = state[id]; });
+  sel.value = dest;
+})();
+syncTools(); renderPanel(); fit();
+</script>
+</body>
+</html>
